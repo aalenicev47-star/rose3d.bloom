@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>rose3d.py — 3D Rose of Words (Pink-Violet)</title>
+<title>rose3d.py — Generative 3D Rose</title>
 <style>
   html, body {
     margin: 0; padding: 0; background: #000; overflow: hidden;
@@ -21,7 +21,7 @@
   canvas { display: block; }
   #hint {
     position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
-    color: rgba(255,255,255,0.22); font-size: 11px; letter-spacing: 1px;
+    color: rgba(255,255,255,0.20); font-size: 11px; letter-spacing: 1px;
     pointer-events: none; white-space: nowrap;
   }
 </style>
@@ -37,22 +37,21 @@
 
 /* ================= КОНФИГ ================= */
 var VW = 1080, VH = 1920;
-var WORDS = ['ЭТО', 'ДЛЯ', 'ТЕБЯ'];
-var STAR = '✦';
+var CHARS = "@#%*+=-:.·'`^~";
 
-/* Розово-фиолетовая палитра:
-   от тёмно-сливового (глубина) до яркой фуксии и сиреневого (свет) */
+/* Розово-фиолетовая палитра: сливовый → пурпур → фуксия → сирень */
 var PETAL_COLORS = [
-  [150, 20, 120],   // тёмный сливово-розовый
-  [190, 30, 160],   // пурпурный
-  [225, 50, 190],   // фуксия
-  [245, 80, 205],   // яркая розовая
-  [170, 40, 140],   // средний фиолетово-розовый
-  [210, 70, 230],   // сиреневый
-  [120, 15, 100]    // глубокий тёмный
+  [152, 22, 118],
+  [188, 34, 158],
+  [222, 52, 188],
+  [244, 82, 208],
+  [176, 44, 146],
+  [208, 74, 232],
+  [124, 18, 102],
+  [236, 64, 176]
 ];
 var STEM_COLORS = [
-  [20, 86, 46], [28, 118, 62], [38, 144, 78], [58, 160, 96], [16, 68, 42]
+  [18, 82, 44], [26, 112, 60], [36, 140, 76], [56, 158, 94], [14, 64, 40]
 ];
 
 /* ================= УТИЛИТЫ ================= */
@@ -72,72 +71,79 @@ function makeRng(seed){
 }
 
 /* ================= ПАРАМЕТРЫ ЛЕПЕСТКОВ ================= */
+/* 4 яруса: внешние 5 лепестков (72°), средние 5 (72°),
+   внутренние 4 (90°), центр 4 (90°). */
 var PETAL_SPECS = [
-  // внешний ярус
-  { R:0.60, h:1.05, angle:200, span:150, curl:0.12, layer:0 },
-  { R:0.60, h:1.05, angle:272, span:150, curl:0.12, layer:0 },
-  { R:0.60, h:1.05, angle:344, span:150, curl:0.12, layer:0 },
-  { R:0.60, h:1.05, angle:56,  span:150, curl:0.12, layer:0 },
-  { R:0.60, h:1.05, angle:128, span:150, curl:0.12, layer:0 },
-  // средний ярус
-  { R:0.82, h:0.95, angle:55,  span:118, curl:0.11, layer:1 },
-  { R:0.82, h:0.95, angle:127, span:118, curl:0.11, layer:1 },
-  { R:0.82, h:0.95, angle:199, span:118, curl:0.11, layer:1 },
-  { R:0.82, h:0.95, angle:271, span:118, curl:0.11, layer:1 },
-  { R:0.82, h:0.95, angle:343, span:118, curl:0.11, layer:1 },
-  // внутренний ярус
-  { R:0.45, h:0.78, angle:90,  span:100, curl:0.16, layer:2 },
-  { R:0.45, h:0.78, angle:180, span:100, curl:0.16, layer:2 },
-  { R:0.45, h:0.78, angle:270, span:100, curl:0.16, layer:2 },
-  { R:0.45, h:0.78, angle:0,   span:100, curl:0.16, layer:2 },
-  // центр
-  { R:0.22, h:0.55, angle:45,  span:75,  curl:0.20, layer:3 },
-  { R:0.22, h:0.55, angle:135, span:75,  curl:0.20, layer:3 },
-  { R:0.22, h:0.55, angle:225, span:75,  curl:0.20, layer:3 },
-  { R:0.22, h:0.55, angle:315, span:75,  curl:0.20, layer:3 }
+  { R:0.62, h:1.06, angle:200, span:150, curl:0.13, layer:0 },
+  { R:0.62, h:1.06, angle:272, span:150, curl:0.13, layer:0 },
+  { R:0.62, h:1.06, angle:344, span:150, curl:0.13, layer:0 },
+  { R:0.62, h:1.06, angle:56,  span:150, curl:0.13, layer:0 },
+  { R:0.62, h:1.06, angle:128, span:150, curl:0.13, layer:0 },
+
+  { R:0.84, h:0.96, angle:55,  span:118, curl:0.12, layer:1 },
+  { R:0.84, h:0.96, angle:127, span:118, curl:0.12, layer:1 },
+  { R:0.84, h:0.96, angle:199, span:118, curl:0.12, layer:1 },
+  { R:0.84, h:0.96, angle:271, span:118, curl:0.12, layer:1 },
+  { R:0.84, h:0.96, angle:343, span:118, curl:0.12, layer:1 },
+
+  { R:0.46, h:0.78, angle:90,  span:100, curl:0.17, layer:2 },
+  { R:0.46, h:0.78, angle:180, span:100, curl:0.17, layer:2 },
+  { R:0.46, h:0.78, angle:270, span:100, curl:0.17, layer:2 },
+  { R:0.46, h:0.78, angle:0,   span:100, curl:0.17, layer:2 },
+
+  { R:0.22, h:0.56, angle:45,  span:76,  curl:0.21, layer:3 },
+  { R:0.22, h:0.56, angle:135, span:76,  curl:0.21, layer:3 },
+  { R:0.22, h:0.56, angle:225, span:76,  curl:0.21, layer:3 },
+  { R:0.22, h:0.56, angle:315, span:76,  curl:0.21, layer:3 }
 ];
 
 function petalPoint(spec, u, v){
   var ang = spec.angle * Math.PI / 180;
   var span = spec.span * Math.PI / 180;
   var curlAng = ang + v * span * 0.5 + spec.curl * (u - 0.5) * 2.4;
+
   var baseR = spec.R * (0.20 + 0.80 * Math.sin(u * Math.PI * 0.75));
   var flare = Math.pow(u, 1.5) * 0.55 + spec.curl * Math.sin(u * Math.PI);
   var r = baseR * (1 + flare * 0.85 + v * v * 0.30);
+
   var h = spec.h * (0.15 + 0.85 * Math.sin(u * Math.PI * 0.65));
   var y = h * (1 - 0.35 * u * u) + v * v * 0.12;
+
   return { x: Math.cos(curlAng) * r, y: y, z: Math.sin(curlAng) * r };
 }
 
-/* ================= ГЕНЕРАЦИЯ ЧАСТИЦ ================= */
+/* ================= ГЕНЕРАЦИЯ ================= */
 function buildFlower(){
   var rng = makeRng(20261231);
   var parts = [];
   var FLOWER_CY = 720;
   var FLOWER_R = 310;
 
-  /* СТЕБЕЛЬ */
-  var stemN = 60;
+  /* --- стебель --- */
+  var stemN = 70;
   for (var i = 0; i < stemN; i++){
     var t = i / (stemN - 1);
-    var y = lerp(1020, FLOWER_CY + 80, t);
+    var y = lerp(1050, FLOWER_CY + 80, t);
     var sway = Math.sin(t * 3.2) * 32 * (1 - t * 0.45);
     var thick = 11 * (1 - t * 0.30);
     var x = 540 + sway + rnd(-thick, thick);
     parts.push({
       x: x, y: y, z: rnd(-thick, thick),
-      word: (i % 3 === 0) ? STAR : '•',
-      size: 18,
+      char: CHARS[(rng()*CHARS.length)|0],
+      size: 15,
       color: STEM_COLORS[(rng()*3)|0],
       stage: 'stem', t: t,
       noise: [rnd(-40,40), rnd(-70,30), rnd(-30,30)]
     });
   }
 
-  /* ЛИСТЬЯ */
-  var leafDefs = [ { y: 950, side: -1, size: 1.00 }, { y: 850, side: 1, size: 0.88 } ];
+  /* --- листья --- */
+  var leafDefs = [
+    { y: 980, side: -1, size: 1.00 },
+    { y: 880, side:  1, size: 0.88 }
+  ];
   leafDefs.forEach(function(ld){
-    var LN = 28;
+    var LN = 34;
     for (var i = 0; i < LN; i++){
       var u = i / (LN - 1);
       var v = (i % 2 === 0) ? 1 : -1;
@@ -146,8 +152,8 @@ function buildFlower(){
       var y = ld.y - u * 44 * ld.size + v * w * 0.45;
       parts.push({
         x: x, y: y, z: v * w * 0.6,
-        word: (i % 4 === 0) ? STAR : '•',
-        size: 18,
+        char: CHARS[(rng()*CHARS.length)|0],
+        size: 14,
         color: STEM_COLORS[(rng()*STEM_COLORS.length)|0],
         stage: 'leaf', t: u,
         noise: [rnd(-50,50), rnd(-50,50), rnd(-30,30)]
@@ -155,21 +161,23 @@ function buildFlower(){
     }
   });
 
-  /* ЛЕПЕСТКИ */
+  /* --- лепестки --- */
   PETAL_SPECS.forEach(function(spec, pi){
-    var NU = 6, NV = 4;
+    /* плотная сетка: 11 рядов вдоль × 7 поперёк = 77 частиц на лепесток.
+       Частицы распределены с небольшим джиттером, чтобы не было регулярной
+       решётки, но при этом лепесток читался как объёмная поверхность. */
+    var NU = 11, NV = 7;
     for (var iu = 0; iu < NU; iu++){
-      var u = (iu + 0.5) / NU;
       for (var iv = 0; iv < NV; iv++){
-        var v = ((iv + 0.5) / NV) * 2 - 1;
+        var u = (iu + 0.5 + rnd(-0.22, 0.22)) / NU;
+        var v = (((iv + 0.5 + rnd(-0.22, 0.22)) / NV) * 2 - 1);
+        u = clamp(u, 0.02, 0.98);
+        v = clamp(v, -0.98, 0.98);
         var p = petalPoint(spec, u, v);
-        var slot = (iu + iv) % 3;
-        var word;
-        if (slot === 0) word = WORDS[(pi + iu) % WORDS.length];
-        else word = STAR;
 
-        /* цвет: внешние слои темнее, внутренние ярче */
-        var bright = 0.72 + spec.layer * 0.12 + rnd(-0.05, 0.08);
+        /* цвет: внешние слои темнее, внутренние ярче;
+           у основания лепестка темнее (складка), к краю светлее */
+        var bright = (0.70 + spec.layer * 0.10) * (0.78 + 0.34 * u) + rnd(-0.05, 0.07);
         var c0 = PETAL_COLORS[(rng()*PETAL_COLORS.length)|0];
         var col = [
           clamp(c0[0]*bright, 0, 255)|0,
@@ -181,29 +189,29 @@ function buildFlower(){
           x: 540 + p.x * FLOWER_R,
           y: FLOWER_CY - p.y * FLOWER_R * 0.92 + 30,
           z: p.z * FLOWER_R,
-          word: word,
-          size: (word === STAR) ? 18 : 21,
+          char: CHARS[(rng()*CHARS.length)|0],
+          size: 13 + (rng()*4),
           color: col,
           stage: 'petal',
           petalIdx: pi,
           localU: u,
-          noise: [rnd(-90,90), rnd(-90,90), rnd(-60,60)]
+          noise: [rnd(-100,100), rnd(-100,100), rnd(-70,70)]
         });
       }
     }
   });
 
-  /* ЦЕНТР */
-  for (var c = 0; c < 16; c++){
-    var a = (c / 16) * Math.PI * 2;
-    var rr = 26 + (c % 4) * 14;
+  /* --- центр (бутон) --- */
+  for (var c = 0; c < 60; c++){
+    var a = rng() * Math.PI * 2;
+    var rr = 12 + rng() * 42;
     parts.push({
       x: 540 + Math.cos(a) * rr,
-      y: FLOWER_CY + 10 + Math.sin(a) * rr * 0.75,
+      y: FLOWER_CY + 8 + Math.sin(a) * rr * 0.75 + rnd(-8,8),
       z: Math.sin(a) * rr * 0.75,
-      word: (c % 2 === 0) ? 'ТЫ' : STAR,
-      size: 20,
-      color: [250, 120, 220],
+      char: CHARS[(rng()*CHARS.length)|0],
+      size: 12 + (rng()*3),
+      color: [250, 110, 220],
       stage: 'petal',
       petalIdx: PETAL_SPECS.length - 1,
       localU: 0.5,
@@ -216,7 +224,6 @@ function buildFlower(){
 
 /* ================= ТАЙМЛАЙН ================= */
 var T_STEM_END = 0.15;
-var T_FLOWER_END = 0.80;
 var ANIM_SECONDS = 12.0;
 
 function petalSchedule(){
@@ -271,51 +278,45 @@ function buildLogs(){
       time: PETAL_TIME[i].start
     });
   });
-  logs.push({ text: '>>> rose3d.bloom("ЭТО ДЛЯ ТЕБЯ")', time: 0.84 });
+  logs.push({ text: '>>> rose3d.bloom()', time: 0.84 });
   logs.push({ text: '# done', time: 0.93 });
 }
 buildLogs();
 
-/* ================= РЕНДЕР ================= */
-function vx(x){ return x * scale; }
-function vy(y){ return y * scale; }
-
+/* ================= 3D-МАТЕМАТИКА ================= */
 function rotateY(x, z, ang){
   var ca = Math.cos(ang), sa = Math.sin(ang);
   return { x: x * ca - z * sa, z: x * sa + z * ca };
 }
-
-/* Наклон камеры: вид сверху под углом */
 function tiltCamera(x, y, z, tilt){
-  // вращаем вокруг оси X: поднимаем камеру, смотрим сверху
   var ct = Math.cos(tilt), st = Math.sin(tilt);
-  return {
-    x: x,
-    y: y * ct - z * st,
-    z: y * st + z * ct
-  };
+  return { x: x, y: y * ct - z * st, z: y * st + z * ct };
 }
 
-function drawParticle(p, px, py, alpha, glow, word, depthScale, shade){
-  var fs = Math.max(8, p.size * scale * depthScale);
+function vx(x){ return x * scale; }
+function vy(y){ return y * scale; }
+
+/* ================= РЕНДЕР ================= */
+var drawList = [];
+
+function drawParticle(p, px, py, alpha, glow, ch, depthScale, shade){
+  var fs = Math.max(6, p.size * scale * depthScale);
   ctx.font = 'bold ' + fs.toFixed(1) + 'px "Courier New", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  var r = p.color[0] * shade | 0;
-  var g = p.color[1] * shade | 0;
-  var b = p.color[2] * shade | 0;
+  var r = clamp(p.color[0] * shade, 0, 255) | 0;
+  var g = clamp(p.color[1] * shade, 0, 255) | 0;
+  var b = clamp(p.color[2] * shade, 0, 255) | 0;
   if (glow > 0.01){
-    ctx.shadowColor = 'rgba(' + r + ',' + g + ',' + b + ',' + (0.8*glow) + ')';
-    ctx.shadowBlur = 10 * scale * glow;
+    ctx.shadowColor = 'rgba(' + r + ',' + g + ',' + b + ',' + (0.75*glow) + ')';
+    ctx.shadowBlur = 9 * scale * glow;
   } else {
     ctx.shadowBlur = 0;
   }
   ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
-  ctx.fillText(word, px, py);
+  ctx.fillText(ch, px, py);
   ctx.shadowBlur = 0;
 }
-
-var drawList = [];
 
 function render(now){
   var elapsed = (now - startTime) / 1000;
@@ -323,22 +324,30 @@ function render(now){
   var finalT = clamp((t - 0.80) / 0.20, 0, 1);
   var breathe = 0.5 + 0.5 * Math.sin(elapsed * 2.2);
 
-  /* вращение вокруг вертикальной оси */
-  var rot = elapsed * 0.35;
-  /* наклон камеры вниз: вид сверху (~45°) */
-  var TILT = 0.85; // радианы (~48°)
+  var rot = elapsed * 0.35;   // вращение
+  var TILT = 0.85;            // вид сверху под углом
 
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, cw, ch);
 
   /* мягкое розово-фиолетовое свечение */
   var grd = ctx.createRadialGradient(vx(540), vy(640), 10, vx(540), vy(640), 560*scale);
-  var glowStrength = 0.06 + 0.08*finalT + 0.02*breathe;
+  var glowStrength = 0.07 + 0.09*finalT + 0.02*breathe;
   grd.addColorStop(0, 'rgba(150,20,120,' + glowStrength + ')');
   grd.addColorStop(0.5, 'rgba(70,10,60,' + (glowStrength*0.45) + ')');
   grd.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grd;
   ctx.fillRect(0, 0, cw, ch);
+
+  /* тень под цветком (вид сверху) */
+  var sh = ctx.createRadialGradient(vx(540), vy(1080), 10, vx(540), vy(1080), 340*scale);
+  sh.addColorStop(0, 'rgba(0,0,0,0.55)');
+  sh.addColorStop(0.6, 'rgba(0,0,0,0.25)');
+  sh.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sh;
+  ctx.beginPath();
+  ctx.ellipse(vx(540), vy(1080), 320*scale, 86*scale, 0, 0, Math.PI*2);
+  ctx.fill();
 
   drawList.length = 0;
 
@@ -352,14 +361,14 @@ function render(now){
       chaos = (1 - show) * 0.8;
       if (show <= 0) continue;
       alpha = show;
-      glow = 0.25 + 0.2 * show;
+      glow = 0.22 + 0.18 * show;
     } else if (p.stage === 'leaf'){
       var local2 = clamp((t - 0.06) / 0.11, 0, 1);
       show = clamp((local2 - p.t * 0.5) / 0.35, 0, 1);
       chaos = (1 - show) * 0.9;
       if (show <= 0) continue;
       alpha = show;
-      glow = 0.25 + 0.2 * show;
+      glow = 0.22 + 0.18 * show;
     } else {
       var sch = PETAL_TIME[p.petalIdx];
       var local3 = clamp((t - sch.start) / (sch.end - sch.start), 0, 1);
@@ -368,7 +377,7 @@ function render(now){
       chaos = (1 - show) * 1.0;
       if (show <= 0.001) continue;
       alpha = show;
-      glow = 0.3 + 0.45 * show;
+      glow = 0.28 + 0.42 * show;
     }
 
     var x = p.x, y = p.y, z = p.z;
@@ -379,26 +388,21 @@ function render(now){
       z += p.noise[2] * chaos * 0.6;
     }
 
-    /* в координаты относительно центра цветка */
     var lx = x - 540;
     var ly = y - 720;
     var lz = z;
 
-    /* «дыхание» */
     if (finalT > 0){
       var bscale = 1 + 0.018 * Math.sin(elapsed * 2.0) * finalT;
       lx *= bscale; ly *= bscale; lz *= bscale;
     }
 
-    /* вращение по Y */
     var rp = rotateY(lx, lz, rot);
     lx = rp.x; lz = rp.z;
 
-    /* наклон камеры (вид сверху) */
     var cp = tiltCamera(lx, ly, lz, TILT);
     lx = cp.x; ly = cp.y; lz = cp.z;
 
-    /* перспектива */
     var CAM = 1200;
     var persp = CAM / (CAM + lz);
     if (persp <= 0.1) continue;
@@ -409,16 +413,15 @@ function render(now){
 
     var depth = -lz;
 
-    var word = p.word;
+    var chOut = p.char;
     if (finalT > 0){
       var flick = 0.5 + 0.5 * Math.sin(now * 0.01 + i * 2.3);
-      if (flick > 0.9) word = STAR;
+      if (flick > 0.94) chOut = CHARS[(Math.random()*CHARS.length)|0];
     }
 
-    drawList.push({ px:px, py:py, depth:depth, alpha:alpha, glow:glow, word:word, part:p, persp:persp });
+    drawList.push({ px:px, py:py, depth:depth, alpha:alpha, glow:glow, ch:chOut, part:p, persp:persp });
   }
 
-  /* сортировка по глубине: дальние первыми */
   drawList.sort(function(a, b){ return a.depth - b.depth; });
 
   for (var k = 0; k < drawList.length; k++){
@@ -426,9 +429,8 @@ function render(now){
     var depthA = clamp(0.35 + 0.65 * d.persp, 0.2, 1);
     var depthScale = clamp(0.55 + 0.65 * d.persp, 0.45, 1.25);
     var glowD = d.glow * clamp(d.persp, 0.3, 1);
-    /* затенение по глубине: дальние слои темнее (тени в глубине лепестков) */
     var shade = clamp(0.45 + 0.75 * d.persp, 0.35, 1.15);
-    drawParticle(d.part, d.px, d.py, d.alpha * depthA, glowD, d.word, depthScale, shade);
+    drawParticle(d.part, d.px, d.py, d.alpha * depthA, glowD, d.ch, depthScale, shade);
   }
 
   drawTerminal(t, now);
