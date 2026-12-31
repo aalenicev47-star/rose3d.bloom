@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>rose3d.py — 3D Rose of Words</title>
+<title>rose3d.py — 3D Rose of Words (Pink-Violet)</title>
 <style>
   html, body {
     margin: 0; padding: 0; background: #000; overflow: hidden;
@@ -40,9 +40,16 @@ var VW = 1080, VH = 1920;
 var WORDS = ['ЭТО', 'ДЛЯ', 'ТЕБЯ'];
 var STAR = '✦';
 
+/* Розово-фиолетовая палитра:
+   от тёмно-сливового (глубина) до яркой фуксии и сиреневого (свет) */
 var PETAL_COLORS = [
-  [170, 16, 36], [198, 22, 46], [228, 34, 64],
-  [212, 26, 78], [150, 10, 30], [245, 72, 96], [120, 8, 22]
+  [150, 20, 120],   // тёмный сливово-розовый
+  [190, 30, 160],   // пурпурный
+  [225, 50, 190],   // фуксия
+  [245, 80, 205],   // яркая розовая
+  [170, 40, 140],   // средний фиолетово-розовый
+  [210, 70, 230],   // сиреневый
+  [120, 15, 100]    // глубокий тёмный
 ];
 var STEM_COLORS = [
   [20, 86, 46], [28, 118, 62], [38, 144, 78], [58, 160, 96], [16, 68, 42]
@@ -65,8 +72,6 @@ function makeRng(seed){
 }
 
 /* ================= ПАРАМЕТРЫ ЛЕПЕСТКОВ ================= */
-/* 4 яруса: внешний (5 лепестков, 72°), средний (5, 72°),
-   внутренний (4, 90°), центр (4, 90°) */
 var PETAL_SPECS = [
   // внешний ярус
   { R:0.60, h:1.05, angle:200, span:150, curl:0.12, layer:0 },
@@ -92,30 +97,16 @@ var PETAL_SPECS = [
   { R:0.22, h:0.55, angle:315, span:75,  curl:0.20, layer:3 }
 ];
 
-/* Точка на лепестке в локальных координатах:
-   u (0..1) — вдоль лепестка (0 = основание, 1 = край),
-   v (-1..1) — поперёк лепестка. */
 function petalPoint(spec, u, v){
   var ang = spec.angle * Math.PI / 180;
   var span = spec.span * Math.PI / 180;
-
-  // угол вокруг оси цветка: закрутка + поперечное смещение
   var curlAng = ang + v * span * 0.5 + spec.curl * (u - 0.5) * 2.4;
-
-  // радиус: от основания наружу, с отгибанием края (чашевидность)
   var baseR = spec.R * (0.20 + 0.80 * Math.sin(u * Math.PI * 0.75));
   var flare = Math.pow(u, 1.5) * 0.55 + spec.curl * Math.sin(u * Math.PI);
   var r = baseR * (1 + flare * 0.85 + v * v * 0.30);
-
-  // высота: основание ниже, край лепестка поднимается и загибается
   var h = spec.h * (0.15 + 0.85 * Math.sin(u * Math.PI * 0.65));
   var y = h * (1 - 0.35 * u * u) + v * v * 0.12;
-
-  return {
-    x: Math.cos(curlAng) * r,
-    y: y,
-    z: Math.sin(curlAng) * r
-  };
+  return { x: Math.cos(curlAng) * r, y: y, z: Math.sin(curlAng) * r };
 }
 
 /* ================= ГЕНЕРАЦИЯ ЧАСТИЦ ================= */
@@ -125,7 +116,7 @@ function buildFlower(){
   var FLOWER_CY = 720;
   var FLOWER_R = 310;
 
-  /* --- СТЕБЕЛЬ --- */
+  /* СТЕБЕЛЬ */
   var stemN = 60;
   for (var i = 0; i < stemN; i++){
     var t = i / (stemN - 1);
@@ -143,11 +134,8 @@ function buildFlower(){
     });
   }
 
-  /* --- ЛИСТЬЯ --- */
-  var leafDefs = [
-    { y: 950, side: -1, size: 1.00 },
-    { y: 850, side:  1, size: 0.88 }
-  ];
+  /* ЛИСТЬЯ */
+  var leafDefs = [ { y: 950, side: -1, size: 1.00 }, { y: 850, side: 1, size: 0.88 } ];
   leafDefs.forEach(function(ld){
     var LN = 28;
     for (var i = 0; i < LN; i++){
@@ -167,9 +155,7 @@ function buildFlower(){
     }
   });
 
-  /* --- ЛЕПЕСТКИ --- */
-  /* Сетка по (u, v): 6 рядов вдоль, 4 колонки поперёк = 24 частицы на лепесток.
-     В каждой лепестке слова и звёзды чередуются, чтобы читались как узор. */
+  /* ЛЕПЕСТКИ */
   PETAL_SPECS.forEach(function(spec, pi){
     var NU = 6, NV = 4;
     for (var iu = 0; iu < NU; iu++){
@@ -177,19 +163,17 @@ function buildFlower(){
       for (var iv = 0; iv < NV; iv++){
         var v = ((iv + 0.5) / NV) * 2 - 1;
         var p = petalPoint(spec, u, v);
-
-        // чередование: слово / звезда
         var slot = (iu + iv) % 3;
         var word;
         if (slot === 0) word = WORDS[(pi + iu) % WORDS.length];
-        else if (slot === 1) word = STAR;
         else word = STAR;
 
-        var bright = 0.78 + spec.layer * 0.09 + rnd(-0.05, 0.08);
+        /* цвет: внешние слои темнее, внутренние ярче */
+        var bright = 0.72 + spec.layer * 0.12 + rnd(-0.05, 0.08);
         var c0 = PETAL_COLORS[(rng()*PETAL_COLORS.length)|0];
         var col = [
-          clamp(c0[0]*bright + 16*spec.layer, 0, 255)|0,
-          clamp(c0[1]*bright*0.9, 0, 255)|0,
+          clamp(c0[0]*bright, 0, 255)|0,
+          clamp(c0[1]*bright, 0, 255)|0,
           clamp(c0[2]*bright, 0, 255)|0
         ];
 
@@ -209,7 +193,7 @@ function buildFlower(){
     }
   });
 
-  /* --- ЦЕНТР (бутон) --- */
+  /* ЦЕНТР */
   for (var c = 0; c < 16; c++){
     var a = (c / 16) * Math.PI * 2;
     var rr = 26 + (c % 4) * 14;
@@ -219,7 +203,7 @@ function buildFlower(){
       z: Math.sin(a) * rr * 0.75,
       word: (c % 2 === 0) ? 'ТЫ' : STAR,
       size: 20,
-      color: [242, 96, 118],
+      color: [250, 120, 220],
       stage: 'petal',
       petalIdx: PETAL_SPECS.length - 1,
       localU: 0.5,
@@ -296,21 +280,30 @@ buildLogs();
 function vx(x){ return x * scale; }
 function vy(y){ return y * scale; }
 
-/* 3D-вращение вокруг оси Y (вертикальной) */
 function rotateY(x, z, ang){
   var ca = Math.cos(ang), sa = Math.sin(ang);
+  return { x: x * ca - z * sa, z: x * sa + z * ca };
+}
+
+/* Наклон камеры: вид сверху под углом */
+function tiltCamera(x, y, z, tilt){
+  // вращаем вокруг оси X: поднимаем камеру, смотрим сверху
+  var ct = Math.cos(tilt), st = Math.sin(tilt);
   return {
-    x: x * ca - z * sa,
-    z: x * sa + z * ca
+    x: x,
+    y: y * ct - z * st,
+    z: y * st + z * ct
   };
 }
 
-function drawParticle(p, px, py, alpha, glow, word, depthScale){
+function drawParticle(p, px, py, alpha, glow, word, depthScale, shade){
   var fs = Math.max(8, p.size * scale * depthScale);
   ctx.font = 'bold ' + fs.toFixed(1) + 'px "Courier New", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  var r = p.color[0], g = p.color[1], b = p.color[2];
+  var r = p.color[0] * shade | 0;
+  var g = p.color[1] * shade | 0;
+  var b = p.color[2] * shade | 0;
   if (glow > 0.01){
     ctx.shadowColor = 'rgba(' + r + ',' + g + ',' + b + ',' + (0.8*glow) + ')';
     ctx.shadowBlur = 10 * scale * glow;
@@ -322,7 +315,6 @@ function drawParticle(p, px, py, alpha, glow, word, depthScale){
   ctx.shadowBlur = 0;
 }
 
-/* Массив для сортировки по глубине */
 var drawList = [];
 
 function render(now){
@@ -331,22 +323,23 @@ function render(now){
   var finalT = clamp((t - 0.80) / 0.20, 0, 1);
   var breathe = 0.5 + 0.5 * Math.sin(elapsed * 2.2);
 
-  /* угол вращения сцены: медленно вращается */
+  /* вращение вокруг вертикальной оси */
   var rot = elapsed * 0.35;
+  /* наклон камеры вниз: вид сверху (~45°) */
+  var TILT = 0.85; // радианы (~48°)
 
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, cw, ch);
 
-  /* мягкое свечение */
-  var grd = ctx.createRadialGradient(vx(540), vy(580), 10, vx(540), vy(580), 520*scale);
-  var glowStrength = 0.05 + 0.07*finalT + 0.02*breathe;
-  grd.addColorStop(0, 'rgba(120,10,24,' + glowStrength + ')');
-  grd.addColorStop(0.5, 'rgba(60,6,14,' + (glowStrength*0.45) + ')');
+  /* мягкое розово-фиолетовое свечение */
+  var grd = ctx.createRadialGradient(vx(540), vy(640), 10, vx(540), vy(640), 560*scale);
+  var glowStrength = 0.06 + 0.08*finalT + 0.02*breathe;
+  grd.addColorStop(0, 'rgba(150,20,120,' + glowStrength + ')');
+  grd.addColorStop(0.5, 'rgba(70,10,60,' + (glowStrength*0.45) + ')');
   grd.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grd;
   ctx.fillRect(0, 0, cw, ch);
 
-  /* ---------- собираем список частиц с 3D-координатами ---------- */
   drawList.length = 0;
 
   for (var i = 0; i < flower.length; i++){
@@ -378,7 +371,6 @@ function render(now){
       glow = 0.3 + 0.45 * show;
     }
 
-    /* хаос при появлении */
     var x = p.x, y = p.y, z = p.z;
     if (chaos > 0.001){
       var wob = Math.sin(now * 0.004 + i * 1.7) * 0.5 + 0.5;
@@ -387,61 +379,58 @@ function render(now){
       z += p.noise[2] * chaos * 0.6;
     }
 
-    /* переводим в координаты относительно центра цветка */
+    /* в координаты относительно центра цветка */
     var lx = x - 540;
     var ly = y - 720;
     var lz = z;
 
-    /* вращаем вокруг вертикальной оси */
-    var rp = rotateY(lx, lz, rot);
-    lx = rp.x; lz = rp.z;
-
-    /* «дыхание» в финале */
+    /* «дыхание» */
     if (finalT > 0){
       var bscale = 1 + 0.018 * Math.sin(elapsed * 2.0) * finalT;
       lx *= bscale; ly *= bscale; lz *= bscale;
     }
 
+    /* вращение по Y */
+    var rp = rotateY(lx, lz, rot);
+    lx = rp.x; lz = rp.z;
+
+    /* наклон камеры (вид сверху) */
+    var cp = tiltCamera(lx, ly, lz, TILT);
+    lx = cp.x; ly = cp.y; lz = cp.z;
+
     /* перспектива */
-    var CAM = 1100;
+    var CAM = 1200;
     var persp = CAM / (CAM + lz);
     if (persp <= 0.1) continue;
 
     var px = vx(540 + lx * persp);
-    var py = vy(720 + ly * persp);
+    var py = vy(760 + ly * persp);
     if (px < -80 || px > cw + 80 || py < -80 || py > ch + 80) continue;
 
-    /* глубина: z < 0 — ближе к камере */
-    var depth = -lz; // чем больше, тем ближе
+    var depth = -lz;
 
-    /* слово может мерцать в финале */
     var word = p.word;
     if (finalT > 0){
       var flick = 0.5 + 0.5 * Math.sin(now * 0.01 + i * 2.3);
       if (flick > 0.9) word = STAR;
     }
 
-    drawList.push({
-      px: px, py: py, depth: depth,
-      alpha: alpha, glow: glow, word: word,
-      part: p, persp: persp
-    });
+    drawList.push({ px:px, py:py, depth:depth, alpha:alpha, glow:glow, word:word, part:p, persp:persp });
   }
 
-  /* ---------- сортировка по глубине (дальние — первыми) ---------- */
+  /* сортировка по глубине: дальние первыми */
   drawList.sort(function(a, b){ return a.depth - b.depth; });
 
-  /* ---------- отрисовка ---------- */
   for (var k = 0; k < drawList.length; k++){
     var d = drawList[k];
-    // дальние — тусклее и меньше, ближние — ярче и крупнее
     var depthA = clamp(0.35 + 0.65 * d.persp, 0.2, 1);
     var depthScale = clamp(0.55 + 0.65 * d.persp, 0.45, 1.25);
     var glowD = d.glow * clamp(d.persp, 0.3, 1);
-    drawParticle(d.part, d.px, d.py, d.alpha * depthA, glowD, d.word, depthScale);
+    /* затенение по глубине: дальние слои темнее (тени в глубине лепестков) */
+    var shade = clamp(0.45 + 0.75 * d.persp, 0.35, 1.15);
+    drawParticle(d.part, d.px, d.py, d.alpha * depthA, glowD, d.word, depthScale, shade);
   }
 
-  /* терминал */
   drawTerminal(t, now);
 
   requestAnimationFrame(render);
@@ -470,7 +459,7 @@ function drawTerminal(t, now){
 
   ctx.save();
   roundRect(px, py, pw, ph, r);
-  ctx.fillStyle = 'rgba(10,10,14,0.86)';
+  ctx.fillStyle = 'rgba(10,8,14,0.86)';
   ctx.fill();
   ctx.lineWidth = Math.max(1, 1.5 * scale);
   ctx.strokeStyle = 'rgba(255,255,255,0.10)';
@@ -529,10 +518,10 @@ function drawTerminal(t, now){
       var shownRest = rest.slice(0, cut);
 
       var col = 'rgba(230,230,240,0.92)';
-      if (/petal\(/.test(rest)) col = 'rgba(255,140,150,0.95)';
+      if (/petal\(/.test(rest)) col = 'rgba(255,140,220,0.95)';
       else if (/grow|stem|leaves/.test(rest)) col = 'rgba(150,230,170,0.95)';
-      else if (/bloom/.test(rest)) col = 'rgba(255,215,130,0.95)';
-      else if (/import/.test(rest)) col = 'rgba(160,200,255,0.95)';
+      else if (/bloom/.test(rest)) col = 'rgba(255,215,180,0.95)';
+      else if (/import/.test(rest)) col = 'rgba(180,170,255,0.95)';
 
       ctx.fillStyle = col.replace('0.9', String(0.9 * fade));
       ctx.fillText(shownRest, x0 + wPrompt, y);
